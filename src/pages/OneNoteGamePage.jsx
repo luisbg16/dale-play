@@ -1,3 +1,5 @@
+import './OneNoteScorePenalty.css'
+
 import {
   useEffect,
   useRef,
@@ -303,6 +305,12 @@ export default function OneNoteGamePage() {
 
   const [players, setPlayers] =
     useState([])
+
+  const [penaltyEvent, setPenaltyEvent] =
+    useState(0)
+
+  const submittingAnswerRef =
+    useRef(false)
 
   const [songs, setSongs] =
     useState([])
@@ -2591,12 +2599,17 @@ export default function OneNoteGamePage() {
   async function submitAnswer() {
     if (
       !isMyTurn ||
-      !selectedGuess ||
-      submitting
+      !selectedGuess?.spotify_id ||
+      !room?.one_note_turn_started_at ||
+      answerCountdown <= 0 ||
+      submitting ||
+      submittingAnswerRef.current
     ) {
       return
     }
 
+
+    submittingAnswerRef.current = true
 
     setSubmitting(
       true
@@ -2607,11 +2620,12 @@ export default function OneNoteGamePage() {
 
     try {
       const {
+        data,
         error
       } =
         await supabase
           .rpc(
-            'one_note_submit_answer',
+            'one_note_submit_answer_checked',
             {
               p_room_id:
                 room.id,
@@ -2620,7 +2634,13 @@ export default function OneNoteGamePage() {
                 player.player_id,
 
               p_spotify_id:
-                selectedGuess.spotify_id
+                selectedGuess.spotify_id,
+
+              p_round_number:
+                room.current_round,
+
+              p_turn_started_at:
+                room.one_note_turn_started_at
             }
           )
 
@@ -2629,6 +2649,12 @@ export default function OneNoteGamePage() {
         throw error
       }
 
+
+      const result = Array.isArray(data) ? data[0] : data
+
+      if (result?.correct === false) {
+        setPenaltyEvent(current => current + 1)
+      }
 
       setQuery('')
       setSelectedGuess(null)
@@ -2659,6 +2685,7 @@ export default function OneNoteGamePage() {
       )
 
     } finally {
+      submittingAnswerRef.current = false
       setSubmitting(
         false
       )
@@ -3540,8 +3567,9 @@ export default function OneNoteGamePage() {
               Cuando creas saberla, toca Adivinar para
               entrar en la fila. Al llegar tu turno,
               busca y envía la canción antes de que
-              termine el tiempo. Cada acierto vale
-              1 punto.
+              termine el tiempo. Cada acierto suma 1 punto
+              y cada respuesta incorrecta resta 1 punto.
+              Tu marcador puede quedar en negativo.
             </p>
 
           </div>
@@ -3610,8 +3638,21 @@ export default function OneNoteGamePage() {
         </div>
 
 
-        <div>
-          Ronda {room.current_round}/{room.total_rounds}
+        <div className="one-note-score-meta">
+          <span>Ronda {room.current_round}/{room.total_rounds}</span>
+          <strong className="one-note-own-score">
+            {players.find(item => item.id === player.player_id)?.score ?? 0} pts
+            {penaltyEvent > 0 && (
+              <span
+                key={penaltyEvent}
+                className="one-note-score-penalty"
+                role="status"
+                aria-label="Perdiste un punto"
+              >
+                −1
+              </span>
+            )}
+          </strong>
         </div>
 
       </div>
