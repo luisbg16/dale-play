@@ -1104,143 +1104,41 @@ export default function RoomsPage() {
       </div>
 
 
-      <div className="room-mode-selector">
+      <div className="room-mode-selector dp-modes">
 
-        <button
-          type="button"
-          className={
-            `room-mode-card ${
-              gameMode === 'classic'
-                ? 'active'
-                : ''
-            }`
-          }
-          onClick={
-            () =>
-              chooseMode(
-                'classic'
-              )
-          }
-        >
-
-          <Users size={26} />
-
-          <strong>
-            Modo clásico
-          </strong>
-
-          <span>
-            Cada quien escucha y responde desde su dispositivo.
-          </span>
-
-
-          <span
-            role="button"
-            tabIndex={0}
-            aria-label="Cómo jugar modo clásico"
-            title="Cómo jugar"
-            onClick={
-              event => {
-                event.stopPropagation()
-                setHelpMode('classic')
-              }
-            }
-            onKeyDown={
-              event => {
-                if (
-                  event.key === 'Enter' ||
-                  event.key === ' '
-                ) {
-                  event.preventDefault()
-                  event.stopPropagation()
-                  setHelpMode('classic')
-                }
-              }
-            }
-            style={{
-              marginTop: 8,
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 5,
-              opacity: 0.62,
-              fontSize: '.78rem'
-            }}
-          >
-            <CircleHelp size={15} />
-            Cómo jugar
-          </span>
-
-        </button>
-
-
-        <button
-          type="button"
-          className={
-            `room-mode-card ${
-              gameMode === 'one_note'
-                ? 'active'
-                : ''
-            }`
-          }
-          onClick={
-            () =>
-              chooseMode(
-                'one_note'
-              )
-          }
-        >
-
-          <Music2 size={26} />
-
-          <strong>
-            En una nota
-          </strong>
-
-          <span>
-            Una sola pantalla reproduce. Todos compiten por responder.
-          </span>
-
-
-          <span
-            role="button"
-            tabIndex={0}
-            aria-label="Cómo jugar En una nota"
-            title="Cómo jugar"
-            onClick={
-              event => {
-                event.stopPropagation()
-                setHelpMode('one_note')
-              }
-            }
-            onKeyDown={
-              event => {
-                if (
-                  event.key === 'Enter' ||
-                  event.key === ' '
-                ) {
-                  event.preventDefault()
-                  event.stopPropagation()
-                  setHelpMode('one_note')
-                }
-              }
-            }
-            style={{
-              marginTop: 8,
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 5,
-              opacity: 0.62,
-              fontSize: '.78rem'
-            }}
-          >
-            <CircleHelp size={15} />
-            Cómo jugar
-          </span>
-
-        </button>
+        {[
+          { id: 'classic', title: 'Modo clásico', description: 'Cada quien escucha y responde desde su dispositivo.', Icon: Users },
+          { id: 'one_note', title: 'En una nota', description: 'Una sola pantalla reproduce. Todos compiten por responder.', Icon: Music2 }
+        ].map(({ id, title, description, Icon }) => (
+          <article key={id} className={`room-mode-card dp-mode-card ${gameMode === id ? 'active' : ''}`}>
+            <div className="dp-mode-visual" aria-hidden="true">
+              {id === 'classic' ? (
+                <div className="dp-device-pair">
+                  <span><Icon size={25} /></span><span><Icon size={25} /></span>
+                </div>
+              ) : (
+                <div className="dp-speaker"><span /><span /></div>
+              )}
+            </div>
+            <div className="dp-mode-info">
+              <h2>{title}</h2>
+              <p>{description}</p>
+            </div>
+            <div className="dp-mode-actions">
+              <button
+                type="button"
+                className={id === 'one_note' ? 'primary dp-mode-select' : 'secondary dp-mode-select'}
+                aria-pressed={gameMode === id}
+                onClick={() => chooseMode(id)}
+              >{gameMode === id ? 'Seleccionado' : 'Crear sala'}</button>
+              <button type="button" className="dp-mode-help" onClick={() => setHelpMode(id)} aria-label={`Cómo jugar ${title}`}>
+                <CircleHelp size={17} /> Cómo jugar
+              </button>
+            </div>
+          </article>
+        ))}
 
       </div>
-
 
       {gameMode && (
 
@@ -1311,7 +1209,7 @@ export default function RoomsPage() {
               </span>
 
 
-              <div className="room-round-options">
+              <div className="room-round-options dp-round-options">
 
                 {ROUND_OPTIONS.map(
                   option => (

@@ -2020,7 +2020,7 @@ export default function GamePage() {
   */
 
   return (
-    <section className="solo-game">
+    <section className={`solo-game dp-solo-page ${!loading && song && status === "playing" ? "dp-solo-playing" : ""}`}>
 
 
       {showHowTo && (
@@ -2525,8 +2525,7 @@ export default function GamePage() {
 
       ) : status === 'playing' ? (
 
-        <>
-
+        <div className="dp-solo-stage">
 
         <div className="solo-top">
 
@@ -2936,7 +2935,7 @@ export default function GamePage() {
 
           )}
 
-        </>
+        </div>
 
       ) : status === 'game_over' ? (
 
@@ -3221,16 +3220,7 @@ export default function GamePage() {
       )}
 
 
-      <div
-        style={{
-          width: 'min(760px, 100%)',
-          margin: '18px auto 8px',
-          padding: '16px 16px 12px',
-          borderRadius: 18,
-          background: 'rgba(255,255,255,.025)',
-          border: '1px solid rgba(255,255,255,.07)'
-        }}
-      >
+      <aside className="dp-solo-ranking" aria-label="Mejores puntajes">
 
         <div
           style={{
@@ -3377,7 +3367,7 @@ export default function GamePage() {
 
         )}
 
-      </div>
+      </aside>
 
     </section>
   )

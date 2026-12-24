@@ -1,4 +1,5 @@
 import './OneNoteScorePenalty.css'
+import { createPortal } from 'react-dom'
 
 import {
   useEffect,
@@ -3486,6 +3487,20 @@ export default function OneNoteGamePage() {
   return (
     <section className="one-note-game">
 
+      {penaltyEvent > 0 && createPortal(
+        <div className="one-note-penalty-layer">
+          <span
+            key={penaltyEvent}
+            className="one-note-score-penalty"
+            role="status"
+            aria-label="Perdiste un punto"
+            onAnimationEnd={() =>
+              setPenaltyEvent(current => current === penaltyEvent ? 0 : current)
+            }
+          >−1</span>
+        </div>,
+        document.body
+      )}
 
       {showHowTo && (
 
@@ -3642,16 +3657,6 @@ export default function OneNoteGamePage() {
           <span>Ronda {room.current_round}/{room.total_rounds}</span>
           <strong className="one-note-own-score">
             {players.find(item => item.id === player.player_id)?.score ?? 0} pts
-            {penaltyEvent > 0 && (
-              <span
-                key={penaltyEvent}
-                className="one-note-score-penalty"
-                role="status"
-                aria-label="Perdiste un punto"
-              >
-                −1
-              </span>
-            )}
           </strong>
         </div>
 
@@ -4262,6 +4267,21 @@ export default function OneNoteGamePage() {
 
       )}
 
+
+      <aside className="dp-one-note-live" aria-label="Marcador en vivo">
+        <div className="dp-live-heading">
+          <h3>Marcador en vivo</h3>
+          <span>{players.length} jugadores</span>
+        </div>
+        {[...players].sort((a, b) => b.score - a.score).map((item, index) => (
+          <div key={item.id} className={`dp-live-player ${item.id === player.player_id ? 'is-me' : ''}`}>
+            <span className="dp-rank-number">{index + 1}</span>
+            <span className="dp-player-avatar" aria-hidden="true">{(item.player_name || 'J').slice(0, 1).toUpperCase()}</span>
+            <strong>{item.player_name}{item.id === player.player_id ? ' · Tú' : ''}</strong>
+            <b>{item.score ?? 0}</b>
+          </div>
+        ))}
+      </aside>
 
       {/*
       =====================================

@@ -27,7 +27,8 @@ export default function App() {
           to="/"
           className="brand"
         >
-          DALE PLAY
+          <span className="dp-brand-symbol" aria-hidden="true"><span /></span>
+          <span>dale<span className="dp-brand-accent">play.</span></span>
         </NavLink>
 
 
@@ -46,7 +47,7 @@ export default function App() {
 
             <Gamepad2 size={18} />
 
-            Jugar
+            Individual
 
           </NavLink>
 
@@ -63,7 +64,7 @@ export default function App() {
 
             <Users size={18} />
 
-            Sala privada
+            Con amigos
 
           </NavLink>
 
