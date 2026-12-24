@@ -1,3 +1,4 @@
+import { observeTimeouts } from '../lib/oneNoteTimeoutFeedback.mjs'
 import { useGameExitGuard } from '../lib/gameExitGuard'
 import RematchActions, { useRematchSync } from '../components/RematchActions'
 import './OneNoteScorePenalty.css'
@@ -326,8 +327,9 @@ export default function OneNoteGamePage() {
   const [song, setSong] =
     useState(null)
 
-  const [buzzes, setBuzzes] =
-    useState([])
+  const [buzzSnapshot, setBuzzSnapshot] = useState(null)
+  const timeoutFeedbackRef = useRef(null)
+  const buzzes = buzzSnapshot?.rows || []
 
 
   /*
@@ -1242,9 +1244,11 @@ export default function OneNoteGamePage() {
     }
 
 
-    setBuzzes(
-      data || []
-    )
+    setBuzzSnapshot({
+      roomId,
+      roundNumber,
+      rows: data || []
+    })
   }
 
 
@@ -2112,13 +2116,19 @@ export default function OneNoteGamePage() {
     } =
       await supabase
         .rpc(
-          'one_note_timeout_turn',
+          'one_note_timeout_turn_checked',
           {
             p_room_id:
               room.id,
 
             p_player_id:
-              activePlayerId
+              activePlayerId,
+
+            p_round_number:
+              room.current_round,
+
+            p_turn_started_at:
+              room.one_note_turn_started_at
           }
         )
 
@@ -2134,7 +2144,9 @@ export default function OneNoteGamePage() {
       loadBuzzes(
         room.id,
         room.current_round
-      )
+      ),
+
+      loadPlayers(room.id)
     ])
 
 
@@ -3153,6 +3165,26 @@ export default function OneNoteGamePage() {
   */
 
 
+
+  // Timeout penalties originate in the server's buzz update, not the local
+  // countdown. This works for host and guests and deduplicates Realtime/polling.
+  useEffect(() => {
+    if (room?.status !== 'playing' || !player?.player_id) return
+
+    const observed = observeTimeouts(timeoutFeedbackRef.current, buzzSnapshot, {
+      roomId: room.id,
+      roundNumber: room.current_round,
+      playerId: player.player_id
+    })
+    timeoutFeedbackRef.current = observed.state
+
+    if (observed.penalties > 0) {
+      setScoreFeedback(current => ({
+        sequence: current.sequence + observed.penalties,
+        delta: -1
+      }))
+    }
+  }, [buzzSnapshot, room?.id, room?.current_round, room?.status, player?.player_id])
 
   useEffect(() => {
     if (room?.status !== 'playing') {
