@@ -1,3 +1,5 @@
+import { useGameExitGuard } from '../lib/gameExitGuard'
+import RematchActions, { useRematchSync } from '../components/RematchActions'
 import './OneNoteScorePenalty.css'
 import { createPortal } from 'react-dom'
 
@@ -302,6 +304,9 @@ export default function OneNoteGamePage() {
 
   const [room, setRoom] =
     useState(null)
+
+  useGameExitGuard(room?.status === 'playing')
+  useRematchSync(room)
 
   const [player, setPlayer] =
     useState(null)
@@ -3147,218 +3152,6 @@ export default function OneNoteGamePage() {
   =====================================
   */
 
-  async function playAgain() {
-    if (
-      !player?.is_host ||
-      loadingFinalResults
-    ) {
-      return
-    }
-
-
-    let availableSongs =
-      songs.filter(
-        item =>
-          Boolean(
-            item.spotify_id
-          )
-      )
-
-
-    if (
-      !availableSongs.length
-    ) {
-      availableSongs =
-        await loadSongs(
-          room?.genres
-        )
-    }
-
-
-    if (
-      !availableSongs.length
-    ) {
-      setMessage(
-        'No hay canciones disponibles.'
-      )
-
-      return
-    }
-
-
-    const firstSong =
-      availableSongs[
-        Math.floor(
-          Math.random() *
-          availableSongs.length
-        )
-      ]
-
-
-    setLoadingFinalResults(
-      true
-    )
-
-    setMessage('')
-
-
-    clearTimeout(
-      stopTimerRef.current
-    )
-
-
-    clearTimeout(
-      firstPlayFallbackTimerRef.current
-    )
-
-
-    try {
-      controllerRef.current
-        ?.destroy?.()
-    } catch (error) {
-      console.warn(error)
-    }
-
-
-    controllerRef.current =
-      null
-
-
-    playbackStartedRef.current =
-      false
-
-
-    lastCountdownSoundRef.current =
-      null
-
-
-    setNeedsFirstPlayTap(
-      false
-    )
-
-
-    setSpotifyReady(
-      false
-    )
-
-
-    setIsPlaying(
-      false
-    )
-
-
-    autoPlayKeyRef.current =
-      null
-
-
-    setSong(
-      null
-    )
-
-
-    const {
-      error
-    } =
-      await supabase
-        .rpc(
-          'restart_one_note_game',
-          {
-            p_room_id:
-              room.id,
-
-            p_host_player_id:
-              player.player_id,
-
-            p_song_id:
-              firstSong.id
-          }
-        )
-
-
-    if (error) {
-      setLoadingFinalResults(
-        false
-      )
-
-
-      setMessage(
-        error.message
-      )
-
-
-      return
-    }
-
-
-    const {
-      data: restartedRoom,
-      error: restartedRoomError
-    } =
-      await supabase
-        .from('rooms')
-        .select('*')
-        .eq(
-          'id',
-          room.id
-        )
-        .single()
-
-
-    if (
-      restartedRoomError ||
-      !restartedRoom
-    ) {
-      setLoadingFinalResults(
-        false
-      )
-
-
-      setMessage(
-        'No pude reiniciar la sala.'
-      )
-
-
-      return
-    }
-
-
-    setBuzzes([])
-    setQuery('')
-    setSelectedGuess(null)
-    setSearchResults([])
-    setAnswerCountdown(0)
-
-
-    await loadPlayers(
-      room.id
-    )
-
-
-    setRoom(
-      restartedRoom
-    )
-
-
-    setLoadingFinalResults(
-      false
-    )
-
-
-    setTimeout(
-      async () => {
-        await loadSong(
-          firstSong.id
-        )
-
-
-        await loadBuzzes(
-          restartedRoom.id,
-          restartedRoom.current_round
-        )
-      },
-      100
-    )
-  }
 
 
   useEffect(() => {
@@ -3517,17 +3310,10 @@ export default function OneNoteGamePage() {
           </div>
 
 
-          {player.is_host && (
-
-            <button
-              className="primary"
-              onClick={
-                playAgain
-              }
-            >
-              Jugar de nuevo
-            </button>
-
+          {player.is_host ? (
+            <RematchActions room={room} player={player} />
+          ) : (
+            <p className="muted">Esperando al anfitrión...</p>
           )}
 
 

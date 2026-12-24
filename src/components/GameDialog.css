@@ -1,0 +1,29 @@
+.dp-game-dialog {
+  box-sizing: border-box;
+  width: min(440px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+  margin: auto;
+  border: 1px solid #343c40;
+  border-radius: 24px;
+  background: #171c20;
+  color: #f5f3ee;
+  padding: 24px;
+  box-shadow: 0 20px 80px #0009;
+}
+.dp-game-dialog::backdrop { background: #080b10bc; backdrop-filter: blur(5px); }
+.dp-game-dialog h2 { margin: 0 0 12px; font-size: 1.45rem; letter-spacing: -.04em; }
+.dp-game-dialog p { margin: 0 0 20px; color: #bbc2c5; line-height: 1.5; }
+.dp-dialog-actions, .dp-rematch-actions { display: grid; gap: 10px; width: 100%; }
+.dp-game-dialog button, .dp-rematch-actions button { min-height: 44px; }
+.dp-game-dialog .dp-danger { background: #c72b46; border: 1px solid #ec5268; color: white; border-radius: 14px; font-weight: 700; }
+.dp-rematch-form { display: grid; gap: 18px; }
+.dp-rematch-options { display: flex; flex-wrap: wrap; gap: 8px; }
+.dp-rematch-form fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+.dp-rematch-form legend { font-weight: 700; margin-bottom: 8px; }
+.dp-rematch-options button { background: #222a2e; border: 1px solid #414a4e; border-radius: 12px; padding: 8px 13px; color: #dededb; font: inherit; }
+.dp-rematch-options button[aria-pressed="true"] { color: #7cf1ce; border-color: #30bd9c; background: #123c33; }
+.dp-rematch-switch { display: flex; gap: 10px; align-items: center; }
+.dp-rematch-switch input { width: 20px; height: 20px; accent-color: #24c59b; }
+.dp-rematch-error { color: #ffa0a8 !important; margin: 0 !important; }
+.dp-game-dialog button:focus-visible { outline: 2px solid #72eec9; outline-offset: 3px; }

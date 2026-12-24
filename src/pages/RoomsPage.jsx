@@ -21,29 +21,7 @@ import {
 } from '../lib/supabase'
 
 
-const ROUND_OPTIONS = [
-  5,
-  10,
-  15,
-  20
-]
-
-const ANSWER_TIME_OPTIONS = [
-  10,
-  15,
-  20,
-  30
-]
-
-const GENRE_OPTIONS = [
-  'Urbano / Reggaetón',
-  'Rock / Alternativo',
-  'Pop',
-  'Salsa / Tropical',
-  'Balada / Romántica',
-  'Regional / Ranchera',
-  'Bachata'
-]
+import { ROUND_OPTIONS, ANSWER_TIME_OPTIONS, GENRE_OPTIONS } from '../lib/rematchSettings.mjs'
 
 
 function generateCode() {

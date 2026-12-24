@@ -1,5 +1,9 @@
+import { useRef, useState } from 'react'
+import { GameExitContext } from './lib/gameExitGuard'
+import GameDialog from './components/GameDialog'
 import {
   NavLink,
+  useNavigate,
   Route,
   Routes
 } from 'react-router-dom'
@@ -18,13 +22,25 @@ import SpotifyTestPage from './pages/SpotifyTestPage'
 
 
 export default function App() {
+  const gameActive = useRef(false)
+  const [exitTarget, setExitTarget] = useState(null)
+  const navigate = useNavigate()
+
+  function confirmExit(event, target) {
+    if (!gameActive.current || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+    event.preventDefault()
+    setExitTarget(target)
+  }
+
   return (
+    <GameExitContext.Provider value={gameActive}>
     <div className="app-shell">
 
       <header className="topbar">
 
         <NavLink
           to="/"
+          onClick={event => confirmExit(event, "/")}
           className="brand"
         >
           <span className="dp-brand-symbol" aria-hidden="true"><span /></span>
@@ -36,6 +52,7 @@ export default function App() {
 
           <NavLink
             to="/"
+            onClick={event => confirmExit(event, "/")}
             end
             className={
               ({ isActive }) =>
@@ -54,6 +71,7 @@ export default function App() {
 
           <NavLink
             to="/salas"
+            onClick={event => confirmExit(event, "/salas")}
             className={
               ({ isActive }) =>
                 isActive
@@ -130,7 +148,21 @@ export default function App() {
         </Routes>
 
       </main>
+      {exitTarget && (
+        <GameDialog title="¿Abandonar la partida?" onClose={() => setExitTarget(null)}>
+          <p>Estás en una partida en curso. Si sales, dejarás de participar en esta pantalla.</p>
+          <div className="dp-dialog-actions">
+            <button type="button" className="primary" autoFocus onClick={() => setExitTarget(null)}>Seguir jugando</button>
+            <button type="button" className="dp-danger" onClick={() => {
+              const target = exitTarget
+              setExitTarget(null)
+              navigate(target)
+            }}>Abandonar partida</button>
+          </div>
+        </GameDialog>
+      )}
 
     </div>
+    </GameExitContext.Provider>
   )
 }

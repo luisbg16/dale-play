@@ -1,3 +1,5 @@
+import { useGameExitGuard } from '../lib/gameExitGuard'
+import RematchActions, { useRematchSync } from '../components/RematchActions'
 import {
   useEffect,
   useRef,
@@ -18,7 +20,6 @@ import {
   ArrowRight,
   X,
   CheckCircle2,
-  RotateCcw,
   LogOut,
   CircleHelp
 } from 'lucide-react'
@@ -398,6 +399,9 @@ export default function RoomGamePage() {
   const [room, setRoom] =
     useState(null)
 
+  useGameExitGuard(room?.status === 'playing')
+  useRematchSync(room)
+
   const [player, setPlayer] =
     useState(null)
 
@@ -577,12 +581,6 @@ export default function RoomGamePage() {
   const [
     audioStarting,
     setAudioStarting
-  ] = useState(false)
-
-
-  const [
-    restartingGame,
-    setRestartingGame
   ] = useState(false)
 
 
@@ -2883,107 +2881,6 @@ export default function RoomGamePage() {
   =====================================
   */
 
-  async function playAgain() {
-    if (
-      !player?.is_host ||
-      !room ||
-      restartingGame
-    ) {
-      return
-    }
-
-
-    const availableSongs =
-      songs.filter(
-        item =>
-          Boolean(
-            item.spotify_id
-          )
-      )
-
-
-    if (!availableSongs.length) {
-      setMessage(
-        'No hay canciones disponibles.'
-      )
-
-      return
-    }
-
-
-    setRestartingGame(
-      true
-    )
-
-
-    setMessage('')
-
-
-    try {
-      const firstSong =
-        availableSongs[
-          Math.floor(
-            Math.random() *
-            availableSongs.length
-          )
-        ]
-
-
-      /*
-      La función vieja todavía pide
-      fecha.
-
-      Está bien: el trigger de Supabase
-      la reemplazará por la hora oficial.
-      */
-
-      const dummyStart =
-        new Date()
-          .toISOString()
-
-
-      const {
-        error
-      } =
-        await supabase
-          .rpc(
-            'restart_room_game',
-            {
-              p_room_id:
-                room.id,
-
-              p_host_player_id:
-                player.player_id,
-
-              p_song_id:
-                firstSong.id,
-
-              p_round_started_at:
-                dummyStart
-            }
-          )
-
-
-      if (error) {
-        throw error
-      }
-
-
-    } catch (error) {
-      console.error(error)
-
-
-      setMessage(
-        error.message ||
-        'No se pudo reiniciar la partida.'
-      )
-
-    } finally {
-      setRestartingGame(
-        false
-      )
-    }
-  }
 
 
   /*
@@ -3158,23 +3055,7 @@ export default function RoomGamePage() {
 
             <div className="final-game-actions">
 
-              <button
-                className="primary"
-                onClick={
-                  playAgain
-                }
-                disabled={
-                  restartingGame
-                }
-              >
-
-                <RotateCcw size={18} />
-
-                {restartingGame
-                  ? 'Preparando...'
-                  : 'Jugar otra vez'}
-
-              </button>
+              <RematchActions room={room} player={player} />
 
 
               <button
