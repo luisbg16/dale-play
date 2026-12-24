@@ -31,6 +31,8 @@ import {
 } from '../lib/spotifyIframe'
 
 
+const REVEAL_PLAY_SECONDS = 10
+
 const LISTEN_LEVELS = [
   { duration: 5, label: '5s' },
   { duration: 10, label: '10s' },
@@ -307,8 +309,8 @@ export default function OneNoteGamePage() {
   const [players, setPlayers] =
     useState([])
 
-  const [penaltyEvent, setPenaltyEvent] =
-    useState(0)
+  const [scoreFeedback, setScoreFeedback] =
+    useState({ sequence: 0, delta: 0 })
 
   const submittingAnswerRef =
     useRef(false)
@@ -375,6 +377,9 @@ export default function OneNoteGamePage() {
     useRef(null)
 
   const autoPlayKeyRef =
+    useRef(null)
+
+  const revealKeyRef =
     useRef(null)
 
   const spotifyPreparingRef =
@@ -1612,7 +1617,8 @@ export default function OneNoteGamePage() {
     options = {}
   ) {
     const {
-      firstPlay = false
+      firstPlay = false,
+      reveal = false
     } = options
 
 
@@ -1620,7 +1626,7 @@ export default function OneNoteGamePage() {
       !player?.is_host ||
       !controllerRef.current ||
       !spotifyReady ||
-      roundFinished
+      (reveal ? !roundFinished : roundFinished)
     ) {
       return false
     }
@@ -1708,6 +1714,95 @@ export default function OneNoteGamePage() {
       false
     )
   }
+
+
+  /*
+  =====================================
+  CANCIÓN REVELADA — SOLO EL HOST
+  =====================================
+  */
+
+  function playRevealSong() {
+    if (
+      !player?.is_host ||
+      room?.status !== 'playing' ||
+      !roundFinished ||
+      !spotifyReady ||
+      !controllerRef.current ||
+      song?.id !== room.current_song_id
+    ) {
+      return false
+    }
+
+    clearTimeout(firstPlayFallbackTimerRef.current)
+    setNeedsFirstPlayTap(false)
+
+    const firstPlay = !playbackStartedRef.current
+
+    // El mismo controlador de la ronda: no se añade otra fuente de audio.
+    stopFragment()
+    playbackStartedRef.current = false
+
+    const attempted = playDuration(REVEAL_PLAY_SECONDS, {
+      firstPlay,
+      reveal: true
+    })
+
+    if (attempted) {
+      // Si el navegador exige un gesto, dejamos disponible el botón manual.
+      firstPlayFallbackTimerRef.current = setTimeout(() => {
+        if (!playbackStartedRef.current) {
+          setIsPlaying(false)
+        }
+      }, 900)
+    }
+
+    return attempted
+  }
+
+
+  useEffect(() => {
+    if (
+      !player?.is_host ||
+      room?.status !== 'playing' ||
+      !roundFinished
+    ) {
+      if (revealKeyRef.current !== null) {
+        clearTimeout(firstPlayFallbackTimerRef.current)
+        stopFragment()
+        revealKeyRef.current = null
+      }
+      return
+    }
+
+    if (
+      !spotifyReady ||
+      !song?.id ||
+      song.id !== room.current_song_id
+    ) {
+      return
+    }
+
+    const key = `${room.id}:${room.current_round}:${room.current_song_id}:${room.round_started_at}`
+
+    if (revealKeyRef.current === key) {
+      return
+    }
+
+    // Realtime y el polling pueden traer el mismo resultado repetidamente.
+    revealKeyRef.current = key
+    playRevealSong()
+  }, [
+    player?.is_host,
+    room?.status,
+    room?.id,
+    room?.current_round,
+    room?.current_song_id,
+    room?.round_started_at,
+    roundFinished,
+    spotifyReady,
+    song?.id
+  ])
 
 
   /*
@@ -1898,30 +1993,6 @@ export default function OneNoteGamePage() {
     }
   }, [
     room?.one_note_active_player_id,
-    player?.is_host
-  ])
-
-
-  /*
-  =====================================
-  PARAR AL TERMINAR RONDA
-  =====================================
-  */
-
-  useEffect(() => {
-    if (
-      player?.is_host &&
-      roundFinished
-    ) {
-      stopFragment()
-
-
-      setNeedsFirstPlayTap(
-        false
-      )
-    }
-  }, [
-    roundFinished,
     player?.is_host
   ])
 
@@ -2653,8 +2724,11 @@ export default function OneNoteGamePage() {
 
       const result = Array.isArray(data) ? data[0] : data
 
-      if (result?.correct === false) {
-        setPenaltyEvent(current => current + 1)
+      if (typeof result?.correct === 'boolean') {
+        setScoreFeedback(current => ({
+          sequence: current.sequence + 1,
+          delta: result.correct ? 1 : -1
+        }))
       }
 
       setQuery('')
@@ -3287,6 +3361,13 @@ export default function OneNoteGamePage() {
   }
 
 
+  useEffect(() => {
+    if (room?.status !== 'playing') {
+      setScoreFeedback(current => current.delta === 0 ? current : { ...current, delta: 0 })
+    }
+  }, [room?.status])
+
+
   /*
   =====================================
   LOADING INICIAL
@@ -3487,17 +3568,22 @@ export default function OneNoteGamePage() {
   return (
     <section className="one-note-game">
 
-      {penaltyEvent > 0 && createPortal(
+      {scoreFeedback.delta !== 0 && createPortal(
         <div className="one-note-penalty-layer">
-          <span
-            key={penaltyEvent}
-            className="one-note-score-penalty"
+          <div
+            key={scoreFeedback.sequence}
+            className={`one-note-score-feedback ${scoreFeedback.delta > 0 ? 'is-correct' : 'is-wrong'}`}
             role="status"
-            aria-label="Perdiste un punto"
-            onAnimationEnd={() =>
-              setPenaltyEvent(current => current === penaltyEvent ? 0 : current)
-            }
-          >−1</span>
+            aria-label={scoreFeedback.delta > 0 ? 'Ganaste un punto' : 'Perdiste un punto'}
+            onAnimationEnd={event => {
+              if (event.target !== event.currentTarget) return
+              setScoreFeedback(current => current.sequence === scoreFeedback.sequence
+                ? { ...current, delta: 0 }
+                : current)
+            }}
+          >
+            <span>{scoreFeedback.delta > 0 ? '+1' : '−1'}</span>
+          </div>
         </div>,
         document.body
       )}
@@ -3721,6 +3807,25 @@ export default function OneNoteGamePage() {
 
           )}
 
+
+          {player.is_host && (
+            <button
+              type="button"
+              className="secondary one-note-reveal-play"
+              disabled={!spotifyReady || song?.id !== room.current_song_id}
+              onClick={() => {
+                if (isPlaying) {
+                  clearTimeout(firstPlayFallbackTimerRef.current)
+                  stopFragment()
+                } else {
+                  playRevealSong()
+                }
+              }}
+            >
+              {isPlaying ? <Pause size={18} /> : <Play size={18} />}
+              {isPlaying ? 'Pausar canción' : 'Escuchar canción'}
+            </button>
+          )}
 
           {player.is_host ? (
 
