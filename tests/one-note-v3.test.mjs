@@ -69,3 +69,12 @@ test('new round, song, status and mode reset votes including rematches', () => {
   assert.match(sql,/new\.one_note_skip_votes := '\{\}'::uuid\[\]/)
   assert.match(sql,/p_host_player_id and is_host = true/)
 })
+
+test('a confirmed skip vote blocks guessing until withdrawn, including pending vote requests', () => {
+  const page = read('src/pages/OneNoteGamePage.jsx')
+  assert.match(page, /const mySkipVote = Boolean\([\s\S]*?one_note_skip_votes[\s\S]*?includes\(player\.player_id\)/)
+  assert.match(page, /const canBuzz =[\s\S]*?!mySkipVote &&\s*!skippingSong/)
+  assert.match(page, /async function buzz\(\)[\s\S]*?!canBuzz \|\|\s*buzzing \|\|\s*votePendingRef\.current/)
+  assert.match(page, /if \(vote\) votes\.add\(player\.player_id\)\s*else votes\.delete\(player\.player_id\)/)
+  assert.match(page, /className="one-note-buzz"[\s\S]*?disabled=\{\s*!canBuzz \|\|\s*buzzing/)
+})

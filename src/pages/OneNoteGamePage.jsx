@@ -595,6 +595,11 @@ export default function OneNoteGamePage() {
     'queued'
 
 
+  const mySkipVote = Boolean(
+    player?.player_id &&
+    (room?.one_note_skip_votes || []).includes(player.player_id)
+  )
+
   const canBuzz =
     Boolean(
       room &&
@@ -604,6 +609,8 @@ export default function OneNoteGamePage() {
       !roundFinished &&
       !isMyTurn &&
       !myCurrentBuzz &&
+      !mySkipVote &&
+      !skippingSong &&
       (
         room.allow_retries ||
         !failedThisSong
@@ -642,7 +649,7 @@ export default function OneNoteGamePage() {
 
 
   const myQueuePosition = queuePosition(currentLevelBuzzes, player?.player_id)
-  const voteBlocked = !room || room.status !== 'playing' || !roundReady ||
+  const voteBlocked = !room || room.status !== 'playing' || !roundReady || buzzing ||
     roundFinished || Boolean(room.one_note_active_player_id) ||
     currentLevelBuzzes.some(item => item.status === 'queued' || item.status === 'answering')
   const myTimeout = currentRoundBuzzes.some(item =>
@@ -2601,7 +2608,8 @@ export default function OneNoteGamePage() {
   async function buzz() {
     if (
       !canBuzz ||
-      buzzing
+      buzzing ||
+      votePendingRef.current
     ) {
       return
     }
@@ -2940,6 +2948,18 @@ export default function OneNoteGamePage() {
         p_vote: vote
       })
       if (error) throw error
+      // Update only our confirmed vote immediately, even if the refresh is delayed.
+      setRoom(current => {
+        if (!current || current.id !== room.id ||
+          current.current_round !== room.current_round ||
+          current.current_song_id !== room.current_song_id ||
+          current.status !== 'playing' || current.one_note_result ||
+          current.one_note_winner_player_id) return current
+        const votes = new Set(current.one_note_skip_votes || [])
+        if (vote) votes.add(player.player_id)
+        else votes.delete(player.player_id)
+        return { ...current, one_note_skip_votes: [...votes] }
+      })
       await refreshRoom()
     } catch (error) {
       setMessage(error.message || 'No se pudo registrar el voto.')
@@ -3954,6 +3974,7 @@ export default function OneNoteGamePage() {
 
                 <button
                   className="one-note-buzz"
+                  aria-label={mySkipVote ? 'Adivinar: retira tu voto para responder' : undefined}
                   onClick={
                     buzz
                   }
