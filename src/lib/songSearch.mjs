@@ -43,3 +43,10 @@ export async function fetchActiveSongs(client, columns = '*', pageSize = 500) {
 }
 
 export const SEARCH_PAGE_SIZE = 8
+
+// Append a batch when the user approaches the bottom; no visible totals or
+// additional controls. A hidden dropdown must never trigger eager loading.
+export function nextSearchPage(shown, total, { scrollTop, scrollHeight, clientHeight }) {
+  if (shown >= total || clientHeight <= 0 || scrollHeight - scrollTop - clientHeight > 64) return shown
+  return Math.min(total, shown + SEARCH_PAGE_SIZE)
+}

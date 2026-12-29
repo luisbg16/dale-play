@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { normalizeSearch, searchLibrary, fetchActiveSongs, SEARCH_PAGE_SIZE } from '../src/lib/songSearch.mjs'
+import { normalizeSearch, searchLibrary, fetchActiveSongs, SEARCH_PAGE_SIZE, nextSearchPage } from '../src/lib/songSearch.mjs'
 
 const catalogue = Array.from({ length: 30 }, (_, i) => ({id: String(i), title: `Canción ${String(i).padStart(2, '0')}`, artist: 'Artista Único'}))
 const extra = { id: 'extra', title: 'Otra canción', artist: 'Banda' }
@@ -47,7 +47,7 @@ test('a failed page never silently returns a partial catalogue', async () => {
   const {chain} = mockClient(Array(600).fill(extra), 500)
   assert.deepEqual(await fetchActiveSongs(chain), {data:null,error:{message:'failed'}})
 })
-test('all three modes use the common search and load-more results', () => {
+test('all three modes use the common search with automatic scrolling', () => {
   for (const name of ['GamePage','RoomGamePage','OneNoteGamePage']) {
     const file = readFileSync(new URL(`../src/pages/${name}.jsx`, import.meta.url),'utf8')
     assert.match(file,/import \{ searchLibrary, fetchActiveSongs \} from '\.\.\/lib\/songSearch\.mjs'/)
@@ -56,6 +56,16 @@ test('all three modes use the common search and load-more results', () => {
   }
   const component = readFileSync(new URL('../src/components/SongSearchResults.jsx', import.meta.url),'utf8')
   assert.match(component,/results\.slice\(0, shown\)/)
-  assert.match(component,/shown < results\.length/)
-  assert.match(component,/count \+ SEARCH_PAGE_SIZE/)
+  assert.match(component,/onScroll=\{loadNearEnd\}/)
+  assert.match(component,/new ResizeObserver\(loadNearEnd\)/)
+  assert.doesNotMatch(component,/Ver más|dp-search-more|\{results\.length\}/)
+})
+
+test('scrolling near the end appends a batch up to the total without a button', () => {
+  assert.equal(nextSearchPage(8, 30, {scrollTop:0,scrollHeight:480,clientHeight:200}), 8)
+  assert.equal(nextSearchPage(8, 30, {scrollTop:230,scrollHeight:480,clientHeight:200}), 16)
+  assert.equal(nextSearchPage(24, 30, {scrollTop:900,scrollHeight:1100,clientHeight:200}), 30)
+  assert.equal(nextSearchPage(30, 30, {scrollTop:900,scrollHeight:1100,clientHeight:200}), 30)
+  assert.equal(nextSearchPage(8, 30, {scrollTop:0,scrollHeight:400,clientHeight:600}), 16)
+  assert.equal(nextSearchPage(8, 30, {scrollTop:0,scrollHeight:0,clientHeight:0}), 8)
 })
