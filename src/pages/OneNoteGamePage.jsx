@@ -1,3 +1,6 @@
+import GameDialog from '../components/GameDialog'
+import { TurnTimer, SkipVote, LiveRanking, FinalPodium, useAnswerViewport } from '../components/OneNoteUx'
+import { queuePosition } from '../lib/oneNoteUx.mjs'
 import { observeTimeouts } from '../lib/oneNoteTimeoutFeedback.mjs'
 import { useGameExitGuard } from '../lib/gameExitGuard'
 import RematchActions, { useRematchSync } from '../components/RematchActions'
@@ -20,7 +23,6 @@ import {
   Pause,
   Search,
   ArrowRight,
-  SkipForward,
   CircleHelp,
   X
 } from 'lucide-react'
@@ -314,6 +316,10 @@ export default function OneNoteGamePage() {
 
   const [players, setPlayers] =
     useState([])
+  const [finalBuzzes, setFinalBuzzes] = useState(null)
+  const [showEmergencySkip, setShowEmergencySkip] = useState(false)
+  const votePendingRef = useRef(false)
+  const answerModalRef = useRef(null)
 
   const [scoreFeedback, setScoreFeedback] =
     useState({ sequence: 0, delta: 0 })
@@ -634,6 +640,48 @@ export default function OneNoteGamePage() {
           )
       )
 
+
+  const myQueuePosition = queuePosition(currentLevelBuzzes, player?.player_id)
+  const voteBlocked = !room || room.status !== 'playing' || !roundReady ||
+    roundFinished || Boolean(room.one_note_active_player_id) ||
+    currentLevelBuzzes.some(item => item.status === 'queued' || item.status === 'answering')
+  const myTimeout = currentRoundBuzzes.some(item =>
+    item.player_id === player?.player_id && item.status === 'wrong' &&
+    item.timed_out_at && (!room?.allow_retries || Number(item.listen_level) === listenLevel))
+
+  useAnswerViewport(Boolean(isMyTurn && roundReady && !roundFinished), answerModalRef)
+
+  useEffect(() => {
+    setShowEmergencySkip(false)
+  }, [room?.current_round, room?.current_song_id, room?.one_note_active_player_id, roundFinished])
+
+  useEffect(() => {
+    if (!isMyTurn || !room?.one_note_turn_started_at || roundFinished) return
+    try { navigator.vibrate?.(60) } catch { /* Not available on every browser. */ }
+  }, [isMyTurn, room?.one_note_turn_started_at, roundFinished])
+
+  useEffect(() => {
+    if (room?.status !== 'finished' || !room?.id) return
+    let cancelled = false
+    setFinalBuzzes(null)
+    async function loadFinalStats() {
+      // Only own attempts, in pages so long matches do not truncate counts.
+      if (!player?.player_id) return
+      const rows = []
+      for (let offset = 0; ; offset += 500) {
+        const { data, error } = await supabase.from('room_buzzes')
+          .select('id, player_id, status, timed_out_at')
+          .eq('room_id', room.id).eq('player_id', player.player_id)
+          .order('id').range(offset, offset + 499)
+        if (cancelled || error) return
+        rows.push(...(data || []))
+        if (!data || data.length < 500) break
+      }
+      if (!cancelled) setFinalBuzzes(rows)
+    }
+    loadFinalStats().catch(console.warn)
+    return () => { cancelled = true }
+  }, [room?.id, room?.status, player?.player_id])
 
   /*
   =====================================
@@ -2641,6 +2689,7 @@ export default function OneNoteGamePage() {
   useEffect(() => {
     if (
       !isMyTurn ||
+      selectedGuess ||
       query.trim().length < 2
     ) {
       setSearchResults([])
@@ -2658,7 +2707,8 @@ export default function OneNoteGamePage() {
   }, [
     query,
     isMyTurn,
-    songs
+    songs,
+    selectedGuess
   ])
 
 
@@ -2876,81 +2926,49 @@ export default function OneNoteGamePage() {
   =====================================
   */
 
-  async function skipSong() {
-    if (
-      !player?.is_host ||
-      roundFinished ||
-      skippingSong
-    ) {
-      return
-    }
-
-
-    stopFragment()
-
-
-    setSkippingSong(
-      true
-    )
-
+  async function submitSkipVote(vote) {
+    if (voteBlocked || votePendingRef.current || !player?.player_id) return
+    votePendingRef.current = true
+    setSkippingSong(true)
     setMessage('')
-
-
-    setNeedsFirstPlayTap(
-      false
-    )
-
-
-    clearTimeout(
-      firstPlayFallbackTimerRef.current
-    )
-
-
     try {
-      const {
-        error
-      } =
-        await supabase
-          .rpc(
-            'one_note_skip_song',
-            {
-              p_room_id:
-                room.id,
-
-              p_host_player_id:
-                player.player_id
-            }
-          )
-
-
-      if (error) {
-        throw error
-      }
-
-
-      await Promise.all([
-        refreshRoom(),
-
-        loadBuzzes(
-          room.id,
-          room.current_round
-        )
-      ])
-
-
+      const { error } = await supabase.rpc('one_note_vote_skip', {
+        p_room_id: room.id,
+        p_player_id: player.player_id,
+        p_round_number: room.current_round,
+        p_song_id: room.current_song_id,
+        p_vote: vote
+      })
+      if (error) throw error
+      await refreshRoom()
     } catch (error) {
-      console.error(error)
-
-
-      setMessage(
-        error.message ||
-        'No se pudo saltar la canción.'
-      )
-
+      setMessage(error.message || 'No se pudo registrar el voto.')
     } finally {
-      setSkippingSong(
-        false
-      )
+      votePendingRef.current = false
+      setSkippingSong(false)
+    }
+  }
+
+  async function skipSong() {
+    if (!player?.is_host || voteBlocked || votePendingRef.current) return
+    votePendingRef.current = true
+    setSkippingSong(true)
+    setMessage('')
+    setShowEmergencySkip(false)
+    try {
+      const { error } = await supabase.rpc('one_note_skip_emergency_checked', {
+        p_room_id: room.id,
+        p_host_player_id: player.player_id,
+        p_round_number: room.current_round,
+        p_song_id: room.current_song_id
+      })
+      if (error) throw error
+      await Promise.all([refreshRoom(), loadBuzzes(room.id, room.current_round)])
+    } catch (error) {
+      setMessage(error.message || 'No se pudo saltar la canción.')
+    } finally {
+      votePendingRef.current = false
+      setSkippingSong(false)
     }
   }
 
@@ -3308,6 +3326,8 @@ export default function OneNoteGamePage() {
           </h1>
 
 
+          <FinalPodium players={ranking} playerId={player.player_id} buzzes={finalBuzzes} />
+
           <div className="one-note-ranking">
 
             {ranking.map(
@@ -3321,7 +3341,7 @@ export default function OneNoteGamePage() {
                 >
 
                   <span>
-                    #{index + 1}
+                    #{ranking.findIndex(entry => Number(entry.score ?? 0) === Number(item.score ?? 0)) + 1}
                   </span>
 
 
@@ -3567,6 +3587,11 @@ export default function OneNoteGamePage() {
       </div>
 
 
+      {room.one_note_active_player_id && !isMyTurn && !roundFinished && roundReady && (
+        <TurnTimer remaining={answerCountdown} duration={room.one_note_answer_seconds}
+          name={activePlayer?.player_name} position={myQueuePosition} />
+      )}
+
       {/*
       =====================================
       RESULTADO DE RONDA
@@ -3620,7 +3645,7 @@ export default function OneNoteGamePage() {
           ) : (
 
             <small className="one-note-no-points">
-              Sin puntos esta ronda
+              Sin aciertos esta ronda
             </small>
 
           )}
@@ -3858,22 +3883,7 @@ export default function OneNoteGamePage() {
                 )}
 
 
-                <button
-                  className="one-note-skip-song"
-                  onClick={
-                    skipSong
-                  }
-                  disabled={
-                    skippingSong
-                  }
-                  title="Saltar canción"
-                >
 
-                  <SkipForward
-                    size={19}
-                  />
-
-                </button>
 
               </div>
 
@@ -3899,7 +3909,7 @@ export default function OneNoteGamePage() {
                 <div className="one-note-failed-state">
 
                   <strong>
-                    Fallaste
+                    {myTimeout ? 'Tiempo agotado · −1' : 'Fallaste · −1'}
                   </strong>
 
                   <span>
@@ -3915,7 +3925,7 @@ export default function OneNoteGamePage() {
                 <div className="one-note-failed-state">
 
                   <strong>
-                    Fallaste esta canción
+                    {myTimeout ? 'Tiempo agotado · −1' : 'Fallaste esta canción · −1'}
                   </strong>
 
                   <span>
@@ -3934,7 +3944,7 @@ export default function OneNoteGamePage() {
                   </strong>
 
                   <span>
-                    Esperando tu turno...
+                    {myQueuePosition ? `Tu posición en la fila: #${myQueuePosition}` : 'Esperando tu turno...'}
                   </span>
 
                 </div>
@@ -3966,6 +3976,24 @@ export default function OneNoteGamePage() {
           )}
 
 
+          {!isMyTurn && (
+            <SkipVote players={players} votes={room.one_note_skip_votes || []}
+              playerId={player.player_id} disabled={voteBlocked} busy={skippingSong}
+              onVote={submitSkipVote} isHost={player.is_host}
+              onEmergency={() => setShowEmergencySkip(true)} />
+          )}
+
+          {showEmergencySkip && !roundFinished && (
+            <GameDialog title="¿Saltar por desconexión?" onClose={() => setShowEmergencySkip(false)}>
+              <p>Usa esta opción solo si un jugador ya no está conectado. Se revelará la canción sin dar puntos.</p>
+              <div className="dp-dialog-actions">
+                <button type="button" className="primary" autoFocus onClick={() => setShowEmergencySkip(false)}>Cancelar</button>
+                <button type="button" className="dp-danger" disabled={voteBlocked || skippingSong}
+                  onClick={skipSong}>Saltar canción</button>
+              </div>
+            </GameDialog>
+          )}
+
           {/*
           =====================================
           RESPONDER
@@ -3974,25 +4002,14 @@ export default function OneNoteGamePage() {
 
           {isMyTurn && (
 
-            <div className="one-note-answer">
+            <div className="one-note-answer dp-answer-v3" ref={answerModalRef} role="dialog"
+              aria-label="Responder canción">
 
-              <div className="one-note-answer-heading">
-
-                <strong>
-                  Tu turno
-                </strong>
-
-
-                <b>
-                  {answerCountdown}
-                </b>
-
-              </div>
-
+              <TurnTimer own remaining={answerCountdown} duration={room.one_note_answer_seconds} />
 
               <div className="autocomplete">
 
-                <div className="one-note-search">
+                <div className={`one-note-search ${selectedGuess ? 'is-selected' : ''}`}>
 
                   <Search
                     size={19}
@@ -4001,7 +4018,9 @@ export default function OneNoteGamePage() {
 
                   <input
                     value={query}
-                    placeholder="Busca la canción..."
+                    placeholder="Busca una canción..."
+                    aria-label="Busca una canción"
+                    autoComplete="off"
                     autoFocus
                     onChange={
                       event => {
@@ -4018,6 +4037,13 @@ export default function OneNoteGamePage() {
 
                 </div>
 
+
+                {selectedGuess && <div className="dp-selected-song">
+                  <strong>{selectedGuess.title}</strong>
+                  <small>{selectedGuess.artist} · Seleccionada</small>
+                </div>}
+                {!selectedGuess && query.trim().length >= 2 && !searchResults.length &&
+                  <p className="dp-search-hint">No encontramos coincidencias.</p>}
 
                 {searchResults.length > 0 && (
 
@@ -4074,7 +4100,7 @@ export default function OneNoteGamePage() {
 
 
               <button
-                className="primary"
+                className="primary dp-answer-submit"
                 onClick={
                   submitAnswer
                 }
@@ -4191,53 +4217,8 @@ export default function OneNoteGamePage() {
       )}
 
 
-      <aside className="dp-one-note-live" aria-label="Marcador en vivo">
-        <div className="dp-live-heading">
-          <h3>Marcador en vivo</h3>
-          <span>{players.length} jugadores</span>
-        </div>
-        {[...players].sort((a, b) => b.score - a.score).map((item, index) => (
-          <div key={item.id} className={`dp-live-player ${item.id === player.player_id ? 'is-me' : ''}`}>
-            <span className="dp-rank-number">{index + 1}</span>
-            <span className="dp-player-avatar" aria-hidden="true">{(item.player_name || 'J').slice(0, 1).toUpperCase()}</span>
-            <strong>{item.player_name}{item.id === player.player_id ? ' · Tú' : ''}</strong>
-            <b>{item.score ?? 0}</b>
-          </div>
-        ))}
-      </aside>
+      <LiveRanking players={players} playerId={player.player_id} />
 
-      {/*
-      =====================================
-      FLOTANTE GLOBAL
-      =====================================
-      */}
-
-      {activePlayer &&
-        !roundFinished &&
-        roundReady && (
-
-        <div className="one-note-answer-overlay">
-
-          <div className="one-note-answer-overlay-card">
-
-            <span>
-
-              {isMyTurn
-                ? 'Tu turno'
-                : `${activePlayer.player_name} está respondiendo`}
-
-            </span>
-
-
-            <strong className="one-note-overlay-timer">
-              {answerCountdown}
-            </strong>
-
-          </div>
-
-        </div>
-
-      )}
 
     </section>
   )

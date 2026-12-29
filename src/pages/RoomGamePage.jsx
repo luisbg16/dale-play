@@ -3469,7 +3469,9 @@ export default function RoomGamePage() {
                     <div className="autocomplete">
 
                       <input
-                        className="solo-search"
+                        className={`solo-search ${selectedGuess ? 'is-selected' : ''}`}
+                        aria-label="Busca una canción"
+                        autoComplete="off"
                         value={query}
                         placeholder="Busca una canción..."
                         disabled={
@@ -3488,6 +3490,14 @@ export default function RoomGamePage() {
                         }
                       />
 
+
+                      {selectedGuess && <div className="dp-selected-song">
+                        <strong>{selectedGuess.title}</strong>
+                        <small>{selectedGuess.artist} · Seleccionada</small>
+                      </div>}
+                      {!selectedGuess && !searching && query.trim().length >= 2 && !searchResults.length && (
+                        <p className="dp-search-hint">No encontramos coincidencias.</p>
+                      )}
 
                       {searching && (
 

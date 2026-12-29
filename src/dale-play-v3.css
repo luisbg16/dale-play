@@ -1,0 +1,160 @@
+/* Multiplayer UX: use the Individual mode as the visual reference. */
+.room-unified-game, .one-note-game {
+  --dp-game-input: #141311;
+  --dp-game-input-border: #494339;
+  --dp-game-control-radius: 13px;
+}
+.room-unified-game .solo-play, .one-note-game .one-note-play {
+  display: grid; place-items: center;
+  border: 0; border-radius: 50%; background: var(--dp-accent); color: #24170e;
+  width: 104px; height: 104px;
+  box-shadow: 0 0 0 12px #ff8b4310, 0 0 0 26px #ff8b4307, 0 12px 35px #ff8b4324;
+  transition: transform .15s ease, opacity .15s ease, box-shadow .2s ease;
+}
+.room-unified-game .solo-play svg, .one-note-game .one-note-play svg { width: 52px; height: 52px; }
+.room-unified-game .solo-play:active:not(:disabled), .one-note-game .one-note-play:active:not(:disabled) { transform: scale(.97); }
+.room-unified-game .solo-play:disabled, .one-note-game .one-note-play:disabled { opacity: .4; cursor: default; }
+.room-unified-game .solo-search, .one-note-game .one-note-search {
+  box-sizing: border-box; width: 100%; min-height: 54px;
+  border: 1px solid var(--dp-game-input-border); border-radius: var(--dp-game-control-radius);
+  background: var(--dp-game-input); color: var(--dp-text);
+  box-shadow: none; font-size: 1rem;
+}
+.room-unified-game .solo-search:focus, .one-note-game .one-note-search:focus-within {
+  border-color: var(--dp-accent); outline: none;
+}
+.one-note-game .one-note-search input {
+  border: 0; border-radius: 0; box-shadow: none; background: transparent;
+  outline: none; padding: 0; min-height: 48px; font-size: 16px;
+}
+.one-note-game .one-note-search svg { color: var(--dp-muted); flex-shrink: 0; }
+.room-unified-game .solo-search.is-selected, .one-note-game .one-note-search.is-selected {
+  border-color: var(--dp-positive);
+}
+.room-unified-game .solo-actions button, .one-note-game .dp-answer-submit,
+.one-note-game .one-note-buzz, .one-note-game .one-note-hear-more,
+.one-note-game .dp-vote-button {
+  min-height: 50px; border-radius: var(--dp-game-control-radius); font-weight: 750;
+}
+.one-note-game .one-note-buzz { min-height: 60px; font-size: 1.05rem; width: 100%; max-width: 400px; }
+.one-note-game .one-note-buzz:disabled { opacity: .53; }
+.one-note-game .one-note-host-actions:empty { display: none; }
+.room-unified-game .spotify-game-results, .one-note-game .spotify-game-results {
+  background: #24221e !important; border: 1px solid #474137; border-radius: 13px;
+}
+.room-unified-game .spotify-game-results button, .one-note-game .spotify-game-results button {
+  min-height: 52px; text-align: left;
+}
+.dp-selected-song {
+  display: flex; flex-direction: column; gap: 3px; text-align: left;
+  border-radius: 10px; padding: 9px 12px; margin-top: 6px; background: #76d9a313;
+  color: var(--dp-positive); min-width: 0;
+}
+.dp-selected-song strong, .dp-selected-song small { overflow-wrap: anywhere; }
+.dp-selected-song small { color: var(--dp-muted); font-size: .75rem; }
+.dp-search-hint { margin: 7px 0 0; text-align: left; color: var(--dp-muted); font-size: .78rem; }
+
+/* Turn clock stays below the sticky navigation, rather than in the footer. */
+.dp-turn-timer {
+  --dp-turn-color: var(--dp-accent);
+  box-sizing: border-box; width: 100%; text-align: left;
+  padding: 13px 15px; border: 1px solid #725034; border-radius: 16px;
+  background: #30241c; color: var(--dp-text);
+}
+.dp-turn-timer.is-global {
+  position: sticky; top: calc(var(--dp-header-height, 74px) + 8px);
+  z-index: 9; width: min(100%, 620px); margin: 10px auto 22px;
+  box-shadow: 0 8px 18px #0005;
+}
+.dp-turn-timer.is-own { margin: 0 0 12px; flex-shrink: 0; }
+.dp-turn-timer.is-warning { --dp-turn-color: #ffd16e; border-color: #9b7835; }
+.dp-turn-timer.is-danger { --dp-turn-color: var(--dp-danger); border-color: #92454b; background: #392326; }
+.dp-turn-timer-row { display: flex; align-items: center; gap: 11px; }
+.dp-turn-avatar { width: 36px; height: 36px; flex: 0 0 36px; border-radius: 12px; display: grid; place-items: center; color: var(--dp-turn-color); background: #ffffff0d; font-weight: 800; }
+.dp-turn-timer-label { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.dp-turn-timer-label strong { font-size: .92rem; overflow-wrap: anywhere; }
+.dp-turn-timer-label small { color: var(--dp-muted); font-size: .73rem; }
+.dp-turn-seconds { font-size: 1.8rem; font-weight: 800; color: var(--dp-turn-color); font-variant-numeric: tabular-nums; flex-shrink: 0; line-height: 1; }
+.dp-turn-seconds small { font-size: .8rem; margin-left: 2px; }
+.dp-turn-track, .dp-vote-progress { width: 100%; height: 5px; border-radius: 20px; overflow: hidden; background: #ffffff12; margin-top: 10px; }
+.dp-turn-track span, .dp-vote-progress span { height: 100%; display: block; border-radius: inherit; background: var(--dp-turn-color, var(--dp-accent)); transition: width .25s linear; }
+
+/* Keyboard-aware response panel. Timer and confirm button remain visible. */
+.one-note-game .one-note-answer.dp-answer-v3 {
+  display: flex; flex-direction: column;
+  top: var(--dp-answer-center, 50%);
+  max-height: var(--dp-answer-height, calc(100dvh - 20px));
+  overflow: auto; overscroll-behavior: contain;
+  box-sizing: border-box; padding: 16px;
+}
+.one-note-game .dp-answer-v3 .autocomplete {
+  display: flex; flex-direction: column; gap: 6px;
+  margin: 0; min-height: 0; flex: 1 1 auto;
+}
+.one-note-game .dp-answer-v3 .one-note-search { flex-shrink: 0; }
+.one-note-game .dp-answer-v3 .spotify-game-results {
+  position: static; top: auto; bottom: auto; flex: 1 1 auto; min-height: 0;
+  max-height: min(270px, 32dvh); overflow-y: auto;
+  margin-top: 0; box-shadow: none;
+}
+.one-note-game .dp-answer-v3 .dp-answer-submit { flex-shrink: 0; margin-top: 10px; }
+.one-note-game .dp-answer-v3 .dp-selected-song { flex-shrink: 0; }
+
+/* Voting and the emergency control are intentionally separate. */
+.dp-skip-vote {
+  width: min(100%, 400px); margin: 0 auto 18px; padding: 12px;
+  border: 1px solid var(--dp-border); border-radius: 16px;
+  background: var(--dp-surface); box-sizing: border-box;
+}
+.one-note-game .dp-vote-button {
+  display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%;
+  padding: 10px 12px; text-align: left;
+}
+.dp-vote-button span { flex: 1; }
+.dp-vote-button b { font-variant-numeric: tabular-nums; color: var(--dp-accent-soft); }
+.one-note-game .dp-vote-button.is-voted { background: #16362b; border-color: #4fa77a; color: var(--dp-positive); }
+.dp-vote-button.is-voted b { color: var(--dp-positive); }
+.dp-voter-list { display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; margin-top: 9px; }
+.dp-voter-list > span { width: 27px; height: 27px; display: grid; place-items: center; border-radius: 9px; background: #302e2a; color: var(--dp-muted); font-size: .74rem; font-weight: 750; }
+.dp-voter-list > span.has-voted { background: #16362b; color: var(--dp-positive); }
+.dp-skip-vote > small { display: block; margin-top: 7px; color: var(--dp-muted); font-size: .74rem; }
+.dp-emergency-skip { margin-top: 9px; border: 0; background: transparent; color: var(--dp-muted); text-decoration: underline; font-size: .75rem; padding: 7px; }
+.dp-emergency-skip:disabled { opacity: .45; }
+
+/* Ranked feedback and final results. */
+.dp-one-note-live { position: relative; }
+.dp-live-player.is-leader { border-radius: 10px; background: #ff8b4310; }
+.dp-live-player.is-leader .dp-rank-number { color: var(--dp-accent-soft); font-weight: 800; }
+.dp-live-player .dp-negative-score { color: var(--dp-danger); }
+.dp-live-player b { animation: dp-score-arrive .25s ease-out; }
+@keyframes dp-score-arrive { from { opacity: .5; transform: scale(.92); } to { opacity: 1; transform: scale(1); } }
+.one-note-winner-card { animation: dp-reveal-arrive .3s ease-out; }
+@keyframes dp-reveal-arrive { from { opacity: .55; transform: translateY(7px) scale(.985); } to { opacity: 1; transform: none; } }
+.dp-podium { margin: 14px 0; padding: 15px; border-radius: 17px; background: #ff8b4310; border: 1px solid #5b402d; width: 100%; box-sizing: border-box; color: var(--dp-accent-soft); }
+.dp-podium h2 { margin: 6px 0 13px; font-size: 1.35rem; overflow-wrap: anywhere; }
+.dp-podium-places { display: flex; align-items: stretch; justify-content: center; gap: 7px; }
+.dp-podium-place { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 9px 5px; background: #27231e; border: 1px solid #4b4136; border-radius: 12px; color: var(--dp-text); }
+.dp-podium-place.place-1 { background: #3b291c; border-color: #b77442; }
+.dp-podium-place strong { max-width: 100%; overflow-wrap: anywhere; font-size: .83rem; }
+.dp-podium-place span, .dp-podium-place b { color: var(--dp-accent-soft); font-size: .82rem; font-variant-numeric: tabular-nums; }
+.dp-final-stats { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 6px; width: 100%; margin-bottom: 12px; }
+.dp-final-stats > div { display: flex; flex-direction: column; gap: 4px; padding: 11px 3px; min-width: 0; border: 1px solid var(--dp-border); border-radius: 12px; background: var(--dp-surface-alt); }
+.dp-final-stats strong { font-size: 1.25rem; color: var(--dp-accent-soft); font-variant-numeric: tabular-nums; }
+.dp-final-stats small { color: var(--dp-muted); font-size: .73rem; }
+@media (max-width: 600px) {
+  .room-unified-game .solo-play, .one-note-game .one-note-play { width: 92px; height: 92px; }
+  .room-unified-game .solo-play svg, .one-note-game .one-note-play svg { width: 43px; height: 43px; }
+  .room-unified-game .solo-search, .one-note-game .one-note-search { min-height: 52px; font-size: 16px; }
+  .dp-turn-timer.is-global { margin-top: 7px; margin-bottom: 15px; }
+  .dp-turn-timer { padding: 10px 12px; }
+  .dp-turn-seconds { font-size: 1.65rem; }
+}
+@media (max-height: 420px) {
+  .one-note-game .dp-answer-v3 { padding: 10px; }
+  .dp-turn-timer.is-own { margin-bottom: 6px; padding: 8px 10px; }
+  .dp-turn-timer.is-own .dp-turn-timer-label small { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dp-live-player b, .one-note-winner-card { animation: none; }
+  .dp-turn-track span, .dp-vote-progress span { transition: none; }
+}
