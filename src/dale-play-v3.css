@@ -158,3 +158,13 @@
   .dp-live-player b, .one-note-winner-card { animation: none; }
   .dp-turn-track span, .dp-vote-progress span { transition: none; }
 }
+
+/* Shared search: keep the existing scrollable dropdown and expose each page. */
+.spotify-game-results button.dp-search-more {
+  position: sticky; bottom: 0; z-index: 1;
+  min-height: 44px; justify-content: center; align-items: center; gap: 5px;
+  background: #302820; color: var(--dp-accent, #ff903e); font-weight: 700;
+  border-top: 1px solid #594435;
+}
+.spotify-game-results button.dp-search-more small { color: var(--dp-muted, #ada69b); font-weight: 500; }
+.spotify-game-results button.dp-search-more:hover { background: #3d3025; }

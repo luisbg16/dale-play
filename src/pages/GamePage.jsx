@@ -1,3 +1,5 @@
+import SongSearchResults from '../components/SongSearchResults'
+import { searchLibrary, fetchActiveSongs } from '../lib/songSearch.mjs'
 import {
   useEffect,
   useRef,
@@ -135,73 +137,7 @@ function sameSong(song, guess) {
 }
 
 
-function searchLibrary(
-  library,
-  search
-) {
-  const needle =
-    normalizeText(search)
 
-  if (!needle) {
-    return []
-  }
-
-  return library
-    .map(song => {
-      const title =
-        normalizeText(song.title)
-
-      const artist =
-        normalizeText(song.artist)
-
-      const combined =
-        `${title} ${artist}`
-
-      let score = 0
-
-      if (title === needle) {
-        score = 100
-      } else if (
-        title.startsWith(needle)
-      ) {
-        score = 90
-      } else if (
-        artist.startsWith(needle)
-      ) {
-        score = 80
-      } else if (
-        title.includes(needle)
-      ) {
-        score = 70
-      } else if (
-        artist.includes(needle)
-      ) {
-        score = 60
-      } else if (
-        combined.includes(needle)
-      ) {
-        score = 50
-      }
-
-      return {
-        song,
-        score
-      }
-    })
-    .filter(
-      item =>
-        item.score > 0
-    )
-    .sort(
-      (a, b) =>
-        b.score - a.score
-    )
-    .slice(0, 8)
-    .map(
-      item =>
-        item.song
-    )
-}
 
 
 function PlaybackTimeline({
@@ -569,13 +505,7 @@ export default function GamePage() {
         data,
         error
       } =
-        await supabase
-          .from('songs')
-          .select('*')
-          .eq(
-            'active',
-            true
-          )
+        await fetchActiveSongs(supabase)
 
 
       if (error) {
@@ -2774,6 +2704,7 @@ export default function GamePage() {
                     setQuery(
                       event.target.value
                     )
+                    setSearchResults([])
 
                     setSelectedGuess(
                       null
@@ -2794,56 +2725,7 @@ export default function GamePage() {
               )}
 
 
-              {searchResults.length > 0 && (
-
-                <div className="suggestions spotify-game-results">
-
-                  {searchResults.map(
-                    track => (
-
-                      <button
-                        key={track.id}
-                        type="button"
-                        onClick={
-                          () =>
-                            selectGuess(
-                              track
-                            )
-                        }
-                      >
-
-                        {track.album_image_url && (
-
-                          <img
-                            src={
-                              track.album_image_url
-                            }
-                            alt=""
-                          />
-
-                        )}
-
-
-                        <span className="guess-track-info">
-
-                          <b>
-                            {track.title}
-                          </b>
-
-                          <small>
-                            {track.artist}
-                          </small>
-
-                        </span>
-
-                      </button>
-
-                    )
-                  )}
-
-                </div>
-
-              )}
+              {searchResults.length > 0 && <SongSearchResults key={query} results={searchResults} onSelect={selectGuess} />}
 
             </div>
 
